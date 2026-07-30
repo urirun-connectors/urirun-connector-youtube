@@ -7,6 +7,11 @@ handlers never raise (urirun envelope), queries in-process.
 """
 from __future__ import annotations
 
+from copy import deepcopy
+from hashlib import sha256
+import json
+import os
+import re
 from typing import Any
 
 import urirun
@@ -16,6 +21,119 @@ from . import _urirun_compat
 CONNECTOR_ID = "youtube"
 conn = _urirun_compat.connector(CONNECTOR_ID, scheme="youtube")
 
+try:  # Optional runtime guard; contracts remain planner/CI enrichment when the toolkit is absent.
+    from urirun_connectors_toolkit.contract_gate import enforce as _enforce
+    from urirun_connector_youtube.contracts import CONTRACTS as _CONTRACTS_EARLY
+
+    _enforce(conn, _CONTRACTS_EARLY,
+             validate=os.environ.get("URIRUN_CONTRACT_CHECK") == "1")
+    del _CONTRACTS_EARLY
+except Exception:  # noqa: BLE001 - standalone connector imports must keep working
+    pass
+
+
+DEFAULT_LAUNCH_PACK = {
+    "channel_name": "Subactor",
+    "handle_candidates": ["@Subactor", "@SubactorOS", "@SubactorPlatform"],
+    "description": (
+        "Subactor pokazuje, jak budować autonomiczne procesy firmy z kontrolą "
+        "człowieka, dowodami wykonania i bezpiecznymi bramkami decyzji."
+    ),
+    "first_video": {
+        "title": "Subactor: autonomiczna firma pod kontrolą Foundera",
+        "format": "3–5 min product walkthrough",
+        "state": "outline-only",
+    },
+    "graphics": [
+        "profile image 800x800",
+        "banner 2560x1440 with safe area 1235x338",
+        "thumbnail template 1280x720",
+    ],
+    "publishing_policy": {
+        "mode": "draft-first",
+        "human_approval_before_upload": True,
+        "verify_rights_before_publish": True,
+    },
+    "connector_tasks": [
+        "Founder creates or selects a YouTube channel if platform terms are accepted",
+        "implement and review an official upload connector",
+        "store OAuth as an opaque vault handle",
+        "request one-time approval for exact video metadata and asset hashes",
+    ],
+}
+
+_PACK_FIELDS = frozenset(DEFAULT_LAUNCH_PACK)
+_VIDEO_FIELDS = frozenset(DEFAULT_LAUNCH_PACK["first_video"])
+_POLICY_FIELDS = frozenset(DEFAULT_LAUNCH_PACK["publishing_policy"])
+
+
+def _fingerprint(value: str) -> str:
+    return f"sha256:{sha256(value.encode('utf-8')).hexdigest()[:16]}" if value else ""
+
+
+def _selected(value: str, env_name: str) -> tuple[str, str]:
+    if value.strip():
+        return value.strip(), "payload"
+    from_env = os.getenv(env_name, "").strip()
+    return (from_env, "environment") if from_env else ("", "unbound")
+
+
+def _binding_context(
+    account_id: str = "",
+    channel_id: str = "",
+    environment: str = "",
+) -> dict[str, Any]:
+    account, account_source = _selected(account_id, "YOUTUBE_ACCOUNT_ID")
+    channel, channel_source = _selected(channel_id, "YOUTUBE_CHANNEL_ID")
+    selected_environment, environment_source = _selected(environment, "YOUTUBE_ENVIRONMENT")
+    selected_environment = selected_environment or "local"
+    if not re.fullmatch(r"[a-zA-Z0-9_.-]{1,64}", selected_environment):
+        raise ValueError("environment_invalid")
+    return {
+        "environment": selected_environment,
+        "environment_source": environment_source if environment_source != "unbound" else "default",
+        "account_bound": bool(account),
+        "account_source": account_source,
+        "account_fingerprint": _fingerprint(account),
+        "channel_bound": bool(channel),
+        "channel_source": channel_source,
+        "channel_fingerprint": _fingerprint(channel),
+    }
+
+
+def _assert_object(value: Any, allowed: frozenset[str], path: str) -> dict[str, Any]:
+    if value is None:
+        return {}
+    if not isinstance(value, dict):
+        raise ValueError(f"{path}_must_be_object")
+    unknown = sorted(set(value) - allowed)
+    if unknown:
+        raise ValueError(f"unknown_field:{path}.{unknown[0]}")
+    return value
+
+
+def _launch_pack(value: dict[str, Any] | None) -> dict[str, Any]:
+    supplied = _assert_object(value, _PACK_FIELDS, "launch_pack")
+    pack = deepcopy(DEFAULT_LAUNCH_PACK)
+    for key in ("channel_name", "description"):
+        if key in supplied and (not isinstance(supplied[key], str) or len(supplied[key]) > 5000):
+            raise ValueError(f"invalid_field:launch_pack.{key}")
+    for key in ("handle_candidates", "graphics", "connector_tasks"):
+        if key not in supplied:
+            continue
+        items = supplied[key]
+        if (not isinstance(items, list) or len(items) > 20
+                or any(not isinstance(item, str) or len(item) > 500 for item in items)):
+            raise ValueError(f"invalid_field:launch_pack.{key}")
+    for key, allowed in (("first_video", _VIDEO_FIELDS), ("publishing_policy", _POLICY_FIELDS)):
+        if key in supplied:
+            nested = _assert_object(supplied[key], allowed, f"launch_pack.{key}")
+            pack[key].update(nested)
+    for key, item in supplied.items():
+        if key not in {"first_video", "publishing_policy"}:
+            pack[key] = item
+    return pack
+
 
 def _ok(**kw: Any) -> dict[str, Any]:
     return urirun.ok(connector=CONNECTOR_ID, **kw)
@@ -23,6 +141,65 @@ def _ok(**kw: Any) -> dict[str, Any]:
 
 def _fail(msg: str, action: str, **extra: Any) -> dict[str, Any]:
     return urirun.fail(msg, connector=CONNECTOR_ID, action=action, **extra)
+
+
+@conn.handler(
+    "environment/query/status",
+    isolated=True,
+    meta={"label": "Observe safe YouTube account and environment binding status"},
+)
+def environment_query_status(
+    account_id: str = "",
+    channel_id: str = "",
+    environment: str = "",
+) -> dict[str, Any]:
+    """Return only safe binding state; raw account/env variables are never enumerated."""
+    try:
+        return _ok(action="environment-status", binding=_binding_context(
+            account_id=account_id, channel_id=channel_id, environment=environment,
+        ))
+    except ValueError as exc:
+        return _fail(str(exc), "environment-status")
+
+
+@conn.handler(
+    "channel-draft/command/prepare",
+    isolated=True,
+    meta={"label": "Prepare an account-aware YouTube launch pack locally (no upload)"},
+)
+def channel_draft_prepare(
+    launch_pack: dict[str, Any] | None = None,
+    account_id: str = "",
+    channel_id: str = "",
+    environment: str = "",
+) -> dict[str, Any]:
+    """Prepare deterministic draft data; this concrete command has no external effect."""
+    try:
+        pack = _launch_pack(launch_pack)
+        binding = _binding_context(
+            account_id=account_id, channel_id=channel_id, environment=environment,
+        )
+    except ValueError as exc:
+        return _fail(str(exc), "channel-draft-prepare")
+    canonical = json.dumps(
+        {"binding": binding, "launch_pack": pack}, ensure_ascii=False,
+        sort_keys=True, separators=(",", ":"),
+    )
+    content_hash = f"sha256:{sha256(canonical.encode('utf-8')).hexdigest()}"
+    draft = {
+        "id": f"youtube-draft-{content_hash[7:19]}",
+        "state": "draft",
+        "revision": 1,
+        "content_hash": content_hash,
+        "launch_pack": pack,
+        "binding": binding,
+        "external_effects": [],
+    }
+    return _ok(
+        action="channel-draft-prepare", published=False,
+        content_hash=content_hash, draft=draft, binding=binding,
+        external_effects=[],
+    )
 
 
 @conn.handler("transcript/query/fetch", isolated=False,
@@ -160,18 +337,40 @@ def highlights_query_extract(url: str = '', lang: str = 'en', max_items: int = 8
         return _fail(str(exc), "youtube-highlights_query_extract")
 
 
+@conn.handler("doctor/query/report", isolated=True, meta={"label": "Connector readiness report"})
+def doctor() -> dict[str, Any]:
+    """Return safe discovery facts for twins and CI without leaking variable values."""
+    binding_result = environment_query_status()
+    routes = sorted(conn.bindings().get("bindings", {}))
+    return _ok(
+        action="doctor-report",
+        version=_connector_version(),
+        status="ready",
+        routes=routes,
+        binding=binding_result.get("binding", {}),
+        capabilities={
+            "youtube.channel.draft": {"available": "youtube://host/channel-draft/command/prepare" in routes},
+            "youtube.video.metadata": {"available": "youtube://host/video/query/metadata" in routes},
+            "youtube.video.transcript": {"available": "youtube://host/transcript/query/fetch" in routes},
+            "youtube.video.highlights": {"available": "youtube://host/highlights/query/extract" in routes},
+            "youtube.video.upload": {"available": False, "reason": "provider_not_implemented"},
+        },
+    )
+
+
+# Join contracts after every handler is registered so discovery carries effect,
+# reversibility, input and output semantics at the exact POA consultation point.
+try:
+    from urirun_connectors_toolkit.contract_gate import attach_contracts as _attach_contracts
+    from urirun_connector_youtube.contracts import CONTRACTS as _CONTRACTS
+
+    _attach_contracts(conn, _CONTRACTS)
+except Exception:  # noqa: BLE001 - enrichment only
+    pass
+
+
 def urirun_bindings() -> dict[str, Any]:
     return conn.bindings()
-
-@conn.handler("youtube://host/doctor/query/report", isolated=True, meta={"label": "Connector readiness report"})
-def doctor() -> dict[str, Any]:
-    """Return a safe, read-only connector readiness report for CI smoke tests."""
-    return {
-        "ok": True,
-        "connector": CONNECTOR_ID,
-        "version": _connector_version(),
-        "status": "ready",
-    }
 
 
 def _connector_version() -> str:
@@ -180,11 +379,11 @@ def _connector_version() -> str:
 
         return version("urirun-connector-youtube")
     except Exception:
-        return "0.1.0"
+        return "0.2.0"
 
 
 def connector_manifest() -> dict[str, Any]:
-    return _urirun_compat.load_manifest(__package__) or {"id": CONNECTOR_ID}
+    return conn.manifest(_urirun_compat.load_manifest(__package__))
 
 
 def main(argv: list[str] | None = None) -> int:

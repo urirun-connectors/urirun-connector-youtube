@@ -1,0 +1,57 @@
+{
+  "id": "youtube",
+  "name": "YouTube URI Process connector",
+  "status": "available",
+  "category": "Social",
+  "summary": "Prepare account-aware channel launch packs locally and inspect public YouTube videos through youtube:// URI routes.",
+  "description": "This connector owns the concrete YouTube operation surface used by digital twins. Public reads use yt-dlp without credentials. The channel draft route is deterministic, local and has no external effect; it selects its non-secret account/environment binding from YOUTUBE_ACCOUNT_ID, YOUTUBE_CHANNEL_ID and YOUTUBE_ENVIRONMENT. The doctor and environment routes expose only presence plus fingerprints, never environment values or credentials. Upload remains absent and therefore fails closed.",
+  "useCases": [
+    "Prepare a deterministic YouTube channel launch pack for the configured account and environment.",
+    "Observe safe account/environment binding status without exposing raw values.",
+    "Read public video metadata and captions and derive deterministic highlights."
+  ],
+  "flowExample": [
+    "youtube://host/doctor/query/report",
+    "youtube://host/channel-draft/command/prepare",
+    "youtube://host/video/query/metadata"
+  ],
+  "requires": [
+    "python>=3.10",
+    "yt-dlp for public video reads",
+    "optional YOUTUBE_ACCOUNT_ID, YOUTUBE_CHANNEL_ID and YOUTUBE_ENVIRONMENT bindings"
+  ],
+  "install": {
+    "mode": "urirun-extra",
+    "pipSpec": "urirun-connector-youtube @ git+https://github.com/urirun-connectors/urirun-connector-youtube.git@v0.2.0"
+  },
+  "provenance": "verified",
+  "publisher": {
+    "name": "if-uri",
+    "url": "https://ifuri.com",
+    "github": "https://github.com/urirun-connectors"
+  },
+  "docsUrl": "https://github.com/urirun-connectors/urirun-connector-youtube",
+  "keywords": ["youtube", "social", "digital-twin", "poa", "uri-process", "yt-dlp"],
+  "uriSchemes": ["youtube"],
+  "routes": [
+    "youtube://host/channel-draft/command/prepare",
+    "youtube://host/environment/query/status",
+    "youtube://host/transcript/query/fetch",
+    "youtube://host/video/query/metadata",
+    "youtube://host/highlights/query/extract",
+    "youtube://host/doctor/query/report"
+  ],
+  "examples": [
+    {
+      "title": "Prepare launch pack",
+      "uri": "youtube://host/channel-draft/command/prepare",
+      "payload": {}
+    },
+    {
+      "title": "Inspect environment binding",
+      "uri": "youtube://host/environment/query/status",
+      "payload": {}
+    }
+  ],
+  "adapterKinds": ["local-function"]
+}
