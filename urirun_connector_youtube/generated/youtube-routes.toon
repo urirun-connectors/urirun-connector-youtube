@@ -1,0 +1,8 @@
+# wellmanifest.registry/toon@1 projection=YOUTUBE_ROUTES_V1 schema=wellmanifest.registry/connectors/v1
+entries[6]{id,uri,source_kind,effects}:
+  youtube://host/channel-draft/command/prepare,youtube://host/channel-draft/command/prepare,connector,write
+  youtube://host/doctor/query/report,youtube://host/doctor/query/report,connector,read
+  youtube://host/environment/query/status,youtube://host/environment/query/status,connector,read
+  youtube://host/highlights/query/extract,youtube://host/highlights/query/extract,connector,read
+  youtube://host/transcript/query/fetch,youtube://host/transcript/query/fetch,connector,read
+  youtube://host/video/query/metadata,youtube://host/video/query/metadata,connector,read
