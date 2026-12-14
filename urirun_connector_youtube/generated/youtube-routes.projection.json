@@ -1,0 +1,86 @@
+{
+  "authority": "catalog_only_no_execution_grant",
+  "entries": [
+    {
+      "content_sha256": "sha256:6f9fbe726d00fdfde479c897f4accc0ca73302f029a41429a9799bac6e20dd52",
+      "effects": [
+        "write"
+      ],
+      "id": "youtube://host/channel-draft/command/prepare",
+      "scheme": "youtube",
+      "source_id": "YOUTUBE_ROUTES",
+      "source_kind": "connector",
+      "source_path": "urirun_connector_youtube/connector.manifest.json",
+      "uri": "youtube://host/channel-draft/command/prepare"
+    },
+    {
+      "content_sha256": "sha256:6f9fbe726d00fdfde479c897f4accc0ca73302f029a41429a9799bac6e20dd52",
+      "effects": [
+        "read"
+      ],
+      "id": "youtube://host/doctor/query/report",
+      "scheme": "youtube",
+      "source_id": "YOUTUBE_ROUTES",
+      "source_kind": "connector",
+      "source_path": "urirun_connector_youtube/connector.manifest.json",
+      "uri": "youtube://host/doctor/query/report"
+    },
+    {
+      "content_sha256": "sha256:6f9fbe726d00fdfde479c897f4accc0ca73302f029a41429a9799bac6e20dd52",
+      "effects": [
+        "read"
+      ],
+      "id": "youtube://host/environment/query/status",
+      "scheme": "youtube",
+      "source_id": "YOUTUBE_ROUTES",
+      "source_kind": "connector",
+      "source_path": "urirun_connector_youtube/connector.manifest.json",
+      "uri": "youtube://host/environment/query/status"
+    },
+    {
+      "content_sha256": "sha256:6f9fbe726d00fdfde479c897f4accc0ca73302f029a41429a9799bac6e20dd52",
+      "effects": [
+        "read"
+      ],
+      "id": "youtube://host/highlights/query/extract",
+      "scheme": "youtube",
+      "source_id": "YOUTUBE_ROUTES",
+      "source_kind": "connector",
+      "source_path": "urirun_connector_youtube/connector.manifest.json",
+      "uri": "youtube://host/highlights/query/extract"
+    },
+    {
+      "content_sha256": "sha256:6f9fbe726d00fdfde479c897f4accc0ca73302f029a41429a9799bac6e20dd52",
+      "effects": [
+        "read"
+      ],
+      "id": "youtube://host/transcript/query/fetch",
+      "scheme": "youtube",
+      "source_id": "YOUTUBE_ROUTES",
+      "source_kind": "connector",
+      "source_path": "urirun_connector_youtube/connector.manifest.json",
+      "uri": "youtube://host/transcript/query/fetch"
+    },
+    {
+      "content_sha256": "sha256:6f9fbe726d00fdfde479c897f4accc0ca73302f029a41429a9799bac6e20dd52",
+      "effects": [
+        "read"
+      ],
+      "id": "youtube://host/video/query/metadata",
+      "scheme": "youtube",
+      "source_id": "YOUTUBE_ROUTES",
+      "source_kind": "connector",
+      "source_path": "urirun_connector_youtube/connector.manifest.json",
+      "uri": "youtube://host/video/query/metadata"
+    }
+  ],
+  "entry_count": 6,
+  "generated_by": "wellmanifest-registry/0.1.0",
+  "grants_execution_authority": false,
+  "projection_id": "YOUTUBE_ROUTES_V1",
+  "schema": "wellmanifest.registry/projection/v1",
+  "source_dsl": "urirun_connector_youtube/connector.registry.policy",
+  "spec_sha256": "sha256:6f9f854a2d2f033d951303a4ccc0438f7de1c561efc3a157b0f626fb09b94f39",
+  "target_schema": "wellmanifest.registry/connectors/v1",
+  "ttl": null
+}
